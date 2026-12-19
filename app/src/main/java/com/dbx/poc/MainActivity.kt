@@ -773,7 +773,6 @@ class MainActivity : Activity() {
                 "Suara aplikasi (Input 1)",
                 "Audio internal stereo dari aplikasi yang sedang diputar (musik, video, game). Ditangkap lalu diolah."
             )
-        )
         k1.addView(h1)
         daftarkanKartu(1, k1, h1)
         k1.tambah(
@@ -799,7 +798,6 @@ class MainActivity : Activity() {
                 "Mikrofon (Input 2)",
                 "Mikrofon HP, headset, atau USB. Suaranya dicampur ke master bersama Input 1."
             )
-        )
         k2.addView(h2)
         daftarkanKartu(2, k2, h2)
         k2.tambah(
@@ -854,7 +852,6 @@ class MainActivity : Activity() {
                 "Siaran & monitor",
                 "Aplikasi siaran = aplikasi tempat suara hasil DBX dipakai (mis. Smule). Monitor = dengar hasilnya di headset."
             )
-        )
         k3.addView(h3)
         daftarkanKartu(3, k3, h3)
         k3.tambah(
@@ -899,7 +896,6 @@ class MainActivity : Activity() {
                 "Master (stereo L/R)",
                 "Hasil gabungan Input 1 + Input 2 yang dikirim ke siaran dan monitor. Limiter mencegah suara pecah; lampu limiter menunjukkan berapa dB suara ditekan."
             )
-        )
         k4.addView(h4)
         daftarkanKartu(4, k4, h4)
         k4.tambah(cbLim, 10)
@@ -912,7 +908,6 @@ class MainActivity : Activity() {
                 "Kesehatan sinyal",
                 "Diperbarui tiap ±1 detik.\nHijau = lancar, jingga = gangguan ringan, merah = putus/gangguan, abu-abu = sepi atau belum jalan."
             )
-        )
         k5.addView(h5)
         daftarkanKartu(5, k5, h5)
         for (t in tvSehat) k5.tambah(t, 6)
