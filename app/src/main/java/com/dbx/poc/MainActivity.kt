@@ -84,6 +84,7 @@ class MainActivity : Activity() {
     private lateinit var lamps: Array<LedLamp>
     private var pinkReq = false
     private var siapSimpan = false
+    private var lastTundaMs = -999
     private var lastMicKey: String = ""
 
     private fun simpanPrefs() {
@@ -1233,14 +1234,25 @@ class MainActivity : Activity() {
      * Angka tunda adalah PERKIRAAN dari isi antrean; belum termasuk buffer perangkat keras/sistem.
      */
     private fun perbaruiKesehatan(running: Boolean, st: IntArray) {
-        if (kartuTerlipat[5]) return
         if (!running) {
             snapSt = null
-            val mati = arrayOf("Internal: —", "Balik broadcast: —", "Mic: —", "Hasil siaran & monitor: —", "Tunda: —")
-            for (i in 0 until 5) warnai(tvSehat[i], mati[i], cIdle)
-            warnai(tvTunda, "Tunda mic → headset: —", cIdle)
+            if (lastTundaMs != -1) {
+                lastTundaMs = -1
+                warnai(tvTunda, "Tunda mic → headset: —", cIdle)
+            }
+            if (!kartuTerlipat[5]) {
+                val mati = arrayOf("Internal: —", "Balik broadcast: —", "Mic: —", "Hasil siaran & monitor: —", "Tunda: —")
+                for (i in 0 until 5) warnai(tvSehat[i], mati[i], cIdle)
+            }
             return
         }
+        val keMonCepat = st[18] + 2 * BLOK_MS + st[20] + st[22]
+        if (keMonCepat != lastTundaMs) {
+            lastTundaMs = keMonCepat
+            val wTunda = if (keMonCepat <= 40) cOk else if (keMonCepat <= 80) cWarn else cBad
+            warnai(tvTunda, "Tunda mic → headset ≈ ${keMonCepat} ms", wTunda)
+        }
+        if (kartuTerlipat[5]) return
         val now = SystemClock.elapsedRealtime()
         val prev = snapSt
         if (prev == null) {
