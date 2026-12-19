@@ -83,6 +83,54 @@ class MainActivity : Activity() {
     //        7 audio balik aplikasi siaran (monitor saja), 8 keluaran monitor (ke headset)
     private lateinit var lamps: Array<LedLamp>
     private var pinkReq = false
+    private var siapSimpan = false
+    private var lastMicKey: String = ""
+
+    private fun simpanPrefs() {
+        if (!siapSimpan || !::prefs.isInitialized) return
+        val ed = prefs.edit()
+            .putInt("vi", sbInt.progress)
+            .putInt("vm", sbMic.progress)
+            .putBoolean("lim", cbLim.isChecked)
+            .putBoolean("mic", cbMic.isChecked)
+            .putBoolean("all", cbAll.isChecked)
+            .putBoolean("jaga2", cbJaga.isChecked)
+            .putBoolean("pemicu", cbPemicu.isChecked)
+            .putInt("cap", spCap.selectedItemPosition)
+            .putInt("msrc", spMicSrc.selectedItemPosition)
+            .putInt("vmon", sbMon.progress)
+            .putInt("vret", sbRet.progress)
+            .putString("bc", appOpsi.getOrNull(spApp.selectedItemPosition)?.second)
+        val monSel = monOpsi.getOrNull(spMon.selectedItemPosition)
+        if (monSel != null) {
+            if (monSel.third.isNotEmpty() || spMon.selectedItemPosition == 0) {
+                ed.putString("mon", monSel.third)
+            }
+        }
+        val micPos = spMic.selectedItemPosition
+        if (micPos == 0) {
+            lastMicKey = ""
+            ed.putString("mic_key", "")
+        } else {
+            val lbl = opsi.getOrNull(micPos)?.first ?: ""
+            val key = lbl.substringBeforeLast(" #")
+            if (key.isNotEmpty()) { lastMicKey = key; ed.putString("mic_key", key) }
+        }
+        for (i in 0 until 6) {
+            ed.putBoolean("fold_$i", kartuTerlipat[i])
+            ed.putBoolean("ind_$i", kartuIndAktif[i])
+        }
+        ed.apply()
+    }
+
+    private fun pasangAutoSimpanSpinner(sp: Spinner) {
+        sp.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                simpanPrefs()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
+    }
     private val kartuTerlipat = BooleanArray(6)
     private val kartuIndAktif = BooleanArray(6) { true }
     private val kartuList = arrayOfNulls<LinearLayout>(6)
@@ -114,6 +162,7 @@ class MainActivity : Activity() {
         kartuIkon[idx]?.alpha = if (lipat) 0.55f else 1.0f
         val showMini = lipat && kartuIndAktif[idx]
         for (ml in miniLamps[idx]) ml.visibility = if (showMini) View.VISIBLE else View.GONE
+        simpanPrefs()
         if (!lipat && idx == 5 && !isRunning) {
             val mati = arrayOf("Internal: —", "Balik broadcast: —", "Mic: —", "Hasil siaran & monitor: —", "Tunda: —")
             for (i in 0 until 5) warnai(tvSehat[i], mati[i], cIdle)
@@ -246,7 +295,10 @@ class MainActivity : Activity() {
         val adapter = adapterKecil(l.map { it.first })
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         spMic.adapter = adapter
-        spMic.setSelection(posMic.coerceIn(0, l.size - 1))
+        val targetKey = if (lastMicKey.isNotEmpty()) lastMicKey else (prefs.getString("mic_key", "") ?: "")
+        val posKey = if (targetKey.isNotEmpty()) l.indexOfFirst { it.first.substringBeforeLast(" #") == targetKey } else -1
+        val finalPos = if (posKey >= 0) posKey else posMic.coerceIn(0, l.size - 1)
+        spMic.setSelection(finalPos)
     }
 
     private fun namaTipeKeluar(t: Int): String = when (t) {
@@ -311,7 +363,7 @@ class MainActivity : Activity() {
             }
 
             override fun onStartTrackingTouch(s: SeekBar?) {}
-            override fun onStopTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) { simpanPrefs() }
         })
     }
 
@@ -618,23 +670,27 @@ class MainActivity : Activity() {
         cbLim = Switch(this).apply {
             text = "Limiter (cegah suara pecah)"
             isChecked = prefs.getBoolean("lim", true)
-            setOnCheckedChangeListener { _, _ -> kirimLive() }
+            setOnCheckedChangeListener { _, _ -> kirimLive(); simpanPrefs() }
         }
         cbMic = Switch(this).apply {
             text = "Mic aktif"
             isChecked = prefs.getBoolean("mic", true)
+            setOnCheckedChangeListener { _, _ -> simpanPrefs() }
         }
         cbAll = Switch(this).apply {
             text = "Semua jenis suara"
             isChecked = prefs.getBoolean("all", true)
+            setOnCheckedChangeListener { _, _ -> simpanPrefs() }
         }
         cbJaga = Switch(this).apply {
             text = "Cadangan: jendela kecil"
             isChecked = prefs.getBoolean("jaga2", false)
+            setOnCheckedChangeListener { _, _ -> simpanPrefs() }
         }
         cbPemicu = Switch(this).apply {
             text = "Pemicu siar/rekam"
             isChecked = prefs.getBoolean("pemicu", true)
+            setOnCheckedChangeListener { _, _ -> simpanPrefs() }
         }
         listOf(cbLim, cbMic, cbAll, cbJaga, cbPemicu).forEach { gayaSwitch(it) }
         spCap = pilihan(
@@ -981,6 +1037,13 @@ class MainActivity : Activity() {
         root.addView(atas, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        listOf(spCap, spMicSrc, spMic, spApp, spMon).forEach { pasangAutoSimpanSpinner(it) }
+        for (i in 0 until 6) {
+            val f = prefs.getBoolean("fold_$i", false)
+            val ind = prefs.getBoolean("ind_$i", true)
+            if (f) aturLipatKartu(i, true, ind)
+        }
+        siapSimpan = true
 
         Shizuku.addRequestPermissionResultListener(permListener)
         Shizuku.addBinderReceivedListenerSticky(receivedListener)
@@ -1000,21 +1063,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         onScreen = false
         ui.removeCallbacks(pollTask)
-        prefs.edit()
-            .putInt("vi", sbInt.progress)
-            .putInt("vm", sbMic.progress)
-            .putBoolean("lim", cbLim.isChecked)
-            .putBoolean("mic", cbMic.isChecked)
-            .putBoolean("all", cbAll.isChecked)
-            .putBoolean("jaga2", cbJaga.isChecked)
-            .putBoolean("pemicu", cbPemicu.isChecked)
-            .putInt("cap", spCap.selectedItemPosition)
-            .putInt("msrc", spMicSrc.selectedItemPosition)
-            .putString("mon", monOpsi.getOrNull(spMon.selectedItemPosition)?.third)
-            .putInt("vmon", sbMon.progress)
-            .putInt("vret", sbRet.progress)
-            .putString("bc", appOpsi.getOrNull(spApp.selectedItemPosition)?.second)
-            .apply()
+        simpanPrefs()
         super.onPause()
     }
 
